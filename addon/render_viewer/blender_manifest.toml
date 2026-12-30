@@ -1,0 +1,15 @@
+schema_version = "1.0.0"
+id = "render_viewer"
+version = "1.0.0"
+name = "Render Viewer"
+tagline = "Watch an animation render and play the finished pictures"
+maintainer = "Dev-gu"
+website = "https://github.com/Dev-gu/blender-render-viewer"
+type = "add-on"
+blender_version_min = "4.2.0"
+license = ["SPDX:GPL-3.0-or-later"]
+tags = ["Render", "Animation"]
+platforms = ["windows-x64"]
+
+[permissions]
+files = "Reads the rendered pictures and keeps small preview copies"

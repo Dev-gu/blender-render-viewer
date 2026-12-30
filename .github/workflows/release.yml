@@ -1,0 +1,17 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python pack.py
+      - name: Make the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --title "Render Viewer ${GITHUB_REF_NAME#v}" --notes "Drag render_viewer-${GITHUB_REF_NAME#v}.zip into Blender 4.2 or newer (Windows). RenderViewer.exe is the same viewer to run without Blender." dist/*

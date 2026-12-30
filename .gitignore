@@ -1,0 +1,6 @@
+bin/
+obj/
+dist/
+cache/
+__pycache__/
+*.blend1

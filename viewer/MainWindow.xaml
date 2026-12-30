@@ -1,0 +1,82 @@
+<Window x:Class="RenderViewer.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:v="clr-namespace:RenderViewer"
+        Width="1280" Height="690" MinWidth="860" MinHeight="420" Background="{DynamicResource Gap}" WindowStartupLocation="CenterScreen" UseLayoutRounding="True"
+        FontFamily="Inter, Segoe UI" FontSize="12">
+  <Grid Margin="2" x:Name="Root">
+    <Grid.RowDefinitions><RowDefinition Height="28"/><RowDefinition/><RowDefinition Height="112"/><RowDefinition Height="24"/></Grid.RowDefinitions>
+
+    <Grid Margin="6,0">
+      <Grid.ColumnDefinitions><ColumnDefinition x:Name="HeadLeft"/><ColumnDefinition x:Name="HeadMid" Width="340"/><ColumnDefinition x:Name="HeadRight"/></Grid.ColumnDefinitions>
+      <TextBlock x:Name="Where" TextTrimming="CharacterEllipsis"/>
+      <Grid Grid.Column="1" Height="19" x:Name="Track">
+        <Border Background="{DynamicResource Deep}" CornerRadius="4"/>
+        <Border x:Name="Bar" Background="{DynamicResource Accent}" CornerRadius="4" HorizontalAlignment="Left" Width="0"/>
+        <TextBlock x:Name="Count" HorizontalAlignment="Center"/>
+      </Grid>
+      <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
+        <Button x:Name="Auto" Content="Back to Current Render" Click="AutoClick" Visibility="Collapsed"/>
+        <Button x:Name="Pick" Content="Open Pictures..." Click="PickClick" ToolTip="Show the pictures of another folder"/>
+        <ToggleButton x:Name="Pin" Content="Keep on Top" Checked="PinClick" Unchecked="PinClick" ToolTip="Keep this window above all others"/>
+        <ToggleButton x:Name="Attach" Content="Attach" Checked="AttachClick" Unchecked="AttachClick" Margin="0" Visibility="Collapsed" ToolTip="Attach this window to Blender's render window"/>
+      </StackPanel>
+    </Grid>
+
+    <Grid Grid.Row="1">
+      <Grid.ColumnDefinitions><ColumnDefinition x:Name="LiveColumn" MinWidth="260"/><ColumnDefinition x:Name="LiveGap" Width="3"/><ColumnDefinition MinWidth="260"/></Grid.ColumnDefinitions>
+      <Border x:Name="LiveArea" Style="{StaticResource Area}">
+        <Grid>
+          <Grid.RowDefinitions><RowDefinition Height="28"/><RowDefinition/></Grid.RowDefinitions>
+          <DockPanel Margin="9,0,5,0" LastChildFill="True">
+            <ToggleButton x:Name="Whole" DockPanel.Dock="Right" Content="Whole Window" Checked="WholeClick" Unchecked="WholeClick" Margin="8,0,0,0" ToolTip="Show Blender's whole render window. Use this if the picture was moved or zoomed there"/>
+            <TextBlock x:Name="LiveTitle" Text="Rendering"/>
+            <TextBlock x:Name="LiveNote" Foreground="{DynamicResource Soft}" Margin="10,0,0,0" TextTrimming="CharacterEllipsis"/>
+          </DockPanel>
+          <Border x:Name="LiveBox" Grid.Row="1" Margin="5,0,5,5"><Image x:Name="LivePicture"/></Border>
+        </Grid>
+      </Border>
+      <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="Transparent" Focusable="False"/>
+      <Border Grid.Column="2" Style="{StaticResource Area}">
+        <Grid>
+          <Grid.RowDefinitions><RowDefinition Height="28"/><RowDefinition/></Grid.RowDefinitions>
+          <DockPanel Margin="9,0">
+            <TextBlock x:Name="Spot" DockPanel.Dock="Right" Foreground="{DynamicResource Soft}"/>
+            <TextBlock Text="Preview"/>
+          </DockPanel>
+          <Border Grid.Row="1" Margin="5,0,5,5" Background="Transparent" MouseLeftButtonDown="PlayClick">
+            <Grid><Image x:Name="Screen"/><TextBlock x:Name="Wait" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Soft}"/></Grid>
+          </Border>
+        </Grid>
+      </Border>
+    </Grid>
+
+    <Border Grid.Row="2" Margin="0,3,0,0" Style="{StaticResource Area}">
+      <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="29"/><RowDefinition/></Grid.RowDefinitions>
+        <StackPanel Orientation="Horizontal" Margin="7,0">
+          <ToggleButton x:Name="Sound" Content="Sound" IsChecked="True" Checked="SoundClick" Unchecked="SoundClick"/>
+          <Button x:Name="Speed" Content="1x" Width="44" Click="SpeedClick" ToolTip="Playback speed"/>
+          <Button x:Name="Newest" Content="Last 5 Seconds" Click="NewestClick"/>
+        </StackPanel>
+        <StackPanel x:Name="Keys" Orientation="Horizontal" HorizontalAlignment="Center">
+          <StackPanel.Resources><Style TargetType="Button" BasedOn="{StaticResource Any}"><Setter Property="Width" Value="28"/><Setter Property="Padding" Value="0"/><Setter Property="Margin" Value="0,0,1,0"/></Style></StackPanel.Resources>
+          <Button Click="FirstClick" ToolTip="First picture" AutomationProperties.Name="First picture"><Path Data="M0,0 H2 V10 H0 Z M10,0 V10 L3,5 Z"/></Button>
+          <Button Click="BackClick" ToolTip="One picture back" AutomationProperties.Name="One picture back"><Path Data="M7,0 V10 L0,5 Z"/></Button>
+          <Button x:Name="Play" Click="PlayClick" ToolTip="Play or pause" AutomationProperties.Name="Play"><Path x:Name="PlayIcon" Data="M0,0 L9,6 L0,12 Z"/></Button>
+          <Button Click="OnClick" ToolTip="One picture on" AutomationProperties.Name="One picture on"><Path Data="M0,0 V10 L7,5 Z"/></Button>
+          <Button Click="LastClick" ToolTip="Newest picture" AutomationProperties.Name="Newest picture"><Path Data="M8,0 H10 V10 H8 Z M0,0 V10 L7,5 Z"/></Button>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,7,0">
+          <Border Style="{StaticResource Field}" MinWidth="62"><TextBlock x:Name="NowField" HorizontalAlignment="Center"/></Border>
+          <Border x:Name="FirstBox" Style="{StaticResource Field}"><TextBlock x:Name="FirstField"/></Border>
+          <Border x:Name="LastBox" Style="{StaticResource Field}" Margin="1,0,0,0"><TextBlock x:Name="LastField"/></Border>
+        </StackPanel>
+        <Border Grid.Row="1" Margin="5,0,5,5"><v:Timeline x:Name="Line" ClipToBounds="True"/></Border>
+      </Grid>
+    </Border>
+
+    <DockPanel Grid.Row="3" Margin="8,0">
+      <TextBlock x:Name="Hints" DockPanel.Dock="Right" Foreground="{DynamicResource Soft}" Text="Space  Play       &#8592; &#8594;  One picture"/>
+      <TextBlock x:Name="Status" TextTrimming="CharacterEllipsis"/>
+    </DockPanel>
+    <Thumb x:Name="Edge" Grid.RowSpan="4" Width="5" Margin="-2" HorizontalAlignment="Left" Cursor="SizeWE" Opacity="0" Visibility="Collapsed" DragDelta="EdgeMoved"/>
+  </Grid>
+</Window>
