@@ -1,14 +1,16 @@
+![Render Viewer for Blender: the viewer beside Blender's render window](docs/cover.jpg)
+
 # Render Viewer for Blender
 
 Watch an animation while it renders: the picture Blender is working on, and everything finished so far as a video.
-
-![The viewer attached to Blender's render window](docs/attached.png)
 
 - **Attaches by itself.** Start an animation render and the viewer opens at the side of Blender's render window. It follows when you move, maximize or minimize that window, and goes when you close it.
 - **Plays what is finished** at the speed of your scene, with a timeline, sound from the sequencer, and new pictures added as they are done.
 - **Tells you when it is done**: pictures finished, seconds a picture, time left.
 - **Looks like Blender**, in the colors of the theme you use.
 - **Light on the render.** The viewer is a small program of its own, drawn by the processor at low priority. It does not use the graphics card for playing, and only ever reads your pictures.
+
+![The parts of the viewer: progress, detach, preview, play, timeline and time left](docs/parts.png)
 
 ## Install
 
@@ -23,9 +25,12 @@ Windows may warn about the program inside because it is not signed. Its source i
 
 - **Automatically:** render an animation (Ctrl F12). To switch that off: *Properties > Output > Render Viewer > Attach to the Render Window*.
 - **Whenever you want:** *Render > Render Viewer*, or the film button in the header of the render window.
+
+  ![The entry in Blender's Render menu](docs/menu.png)
+
 - **Detach** makes it a window of its own, with a live view of the render beside the preview. **Attach** puts it back.
 
-![The viewer as a window of its own](docs/window.png)
+  ![The viewer as a window of its own, with the live render on the left](docs/window.png)
 
 | | |
 |---|---|
