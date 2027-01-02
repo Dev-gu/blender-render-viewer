@@ -45,17 +45,18 @@ class Session
 }
 
 /// <summary>What is known at one moment. Never changed after it was made, so every thread may read it.</summary>
-record State(string Folder, string Name, Shot[] Shots, Shot[] Playable, int Total, bool TotalKnown, double Fps, string Sound, double SoundStart, double Pace, Shot Newest, Native.Size Size, Session Session);
+record State(string Folder, string Name, Shot[] Shots, Shot[] Playable, int Total, bool TotalKnown, double Fps, string Sound, double SoundStart, double Pace, Shot Newest, Native.Size Size, Session Session, bool Unknown);
 
 /// <summary>Watches a folder of pictures, only ever reading it. Small copies go into the viewer's own cache folder.</summary>
 sealed class Watcher : IDisposable
 {
     public event Action<State> Changed;
-    public static readonly string[] Kinds = { ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp" };
+    public static readonly string[] Kinds = { ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".exr" };
     readonly string cacheRoot, sessionFile;
     readonly CancellationTokenSource stop = new();
     readonly Dictionary<string, (DateTime made, long size)> whole = new();
     readonly Dictionary<string, DateTime> small = new();
+    readonly Dictionary<string, DateTime> broken = new();   // could not be read: not tried again until they are written again
     volatile string wanted;     // chosen by hand, null = find it
     volatile bool again;
     string folder, cache, name;
@@ -117,10 +118,10 @@ sealed class Watcher : IDisposable
         bool any = false;
         for (int i = 0; i < shots.Count && !stop.IsCancellationRequested; i++)
         {
-            if (shots[i].Preview != null) continue;
+            if (shots[i].Preview != null || broken.TryGetValue(shots[i].File, out var bad) && bad == shots[i].Made) continue;
             if (DateTime.UtcNow > until) { Tell(); return true; }
             var to = Path.Combine(cache, Path.GetFileName(shots[i].File) + ".jpg");
-            if (!Shrink(shots[i], to)) continue;
+            if (!Shrink(shots[i], to)) { broken[shots[i].File] = shots[i].Made; any = true; continue; }
             small[Path.GetFileName(to)] = shots[i].Made;
             shots[i] = shots[i] with { Preview = to };
             any = true;
@@ -134,7 +135,7 @@ sealed class Watcher : IDisposable
         var found = new List<Shot>();
         waiting = false;
         var s = Mine();
-        var form = s == null ? new Regex(@"^(?:.*\D)?(\d{1,7})\.(?:png|jpe?g|tiff?|bmp)$", RegexOptions.IgnoreCase)
+        var form = s == null ? new Regex(@"^(?:.*\D)?(\d{1,7})\.(?:png|jpe?g|tiff?|bmp|exr)$", RegexOptions.IgnoreCase)
             : new Regex("^" + Regex.Escape(s.prefix ?? "") + @"(\d{1,7})" + Regex.Escape(s.suffix ?? "") + "$", RegexOptions.IgnoreCase);
         var since = s is { since: > 0 } ? new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(s.since) : default;
         if (Directory.Exists(folder))
@@ -177,7 +178,7 @@ sealed class Watcher : IDisposable
         bool known = about.known && (Mine() != null || about.total >= last);
         Changed?.Invoke(new(folder, name, all, all.Where(s => s.Preview != null).ToArray(), known ? about.total : last, known,
             about.fps, about.sound, about.soundStart, gaps.Length > 0 ? gaps[gaps.Length / 2] : 0,
-            all.Aggregate((Shot)null, (a, b) => a == null || b.Made > a.Made ? b : a), size, Mine()));
+            all.Aggregate((Shot)null, (a, b) => a == null || b.Made > a.Made ? b : a), size, Mine(), all.Length > 0 && all.All(s => s.Preview == null && broken.TryGetValue(s.File, out var t) && t == s.Made)));
     }
 
     void Use(string f)
@@ -187,6 +188,7 @@ sealed class Watcher : IDisposable
         folder = f;
         whole.Clear();
         small.Clear();
+        broken.Clear();
         shots = new();
         size = default;
         scanned = aboutAt = default;
@@ -330,7 +332,19 @@ sealed class Watcher : IDisposable
         try
         {
             var m = new MemoryStream();
-            using (var f = Open(p)) f.CopyTo(m);
+            using (var f = Open(p))
+            {
+                if (f.Length > 1 << 30) return null;
+                if (p.EndsWith(".exr", StringComparison.OrdinalIgnoreCase))
+                {
+                    var all = new byte[(int)f.Length];
+                    if (Fill(f, all) < all.Length || Exr.Read(all, width, out int w, out int h) is not { } px) return null;
+                    var e = BitmapSource.Create(w, h, 96, 96, System.Windows.Media.PixelFormats.Bgr32, null, px, w * 4);
+                    e.Freeze();
+                    return e;
+                }
+                f.CopyTo(m);
+            }
             m.Position = 0;
             var i = new BitmapImage();
             i.BeginInit();

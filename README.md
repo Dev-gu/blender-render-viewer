@@ -44,7 +44,8 @@ Windows may warn about the program inside because it is not signed. Its source i
 ## Good to know
 
 - Blender has no way for an add-on to put a foreign panel inside its render window. The viewer is a separate window that lies exactly beside it, or over its right side when there is no room, for example when it is maximized.
-- The preview needs a picture sequence: PNG, JPEG, TIFF or BMP. For OpenEXR and for renders straight into a video file there is only the live view.
+- The preview needs a picture sequence: PNG, JPEG, TIFF, BMP or OpenEXR. For renders straight into a video file there is only the live view.
+- OpenEXR, one layer or many, works with the codecs ZIP (Blender's own choice), RLE, Pxr24 and None. EXR files hold plain light, so the preview shows them without the look of your scene, such as AgX.
 - Attaching and the live view need *Preferences > Interface > Temporary Editors > Render In: New Window*, which is Blender's default.
 - Small preview copies are kept in the add-on's own user folder and removed after 30 days without use. Nothing is sent anywhere.
 

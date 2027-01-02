@@ -89,7 +89,8 @@ public partial class MainWindow : Window
         Wait.Visibility = n == 0 ? Visibility.Visible : Visibility.Collapsed;
         var kind = Path.GetExtension(s?.Session?.suffix ?? "").ToLowerInvariant();
         Wait.Text = s?.Session is { video: true } ? "This render goes straight into a video file.\nThe preview needs a picture sequence, such as PNG."
-            : kind != "" && !Watcher.Kinds.Contains(kind) ? $"{kind.TrimStart('.').ToUpperInvariant()} pictures can't be shown here.\nThe live view and the preview of PNG, JPEG and TIFF renders work."
+            : kind != "" && !Watcher.Kinds.Contains(kind) ? $"{kind.TrimStart('.').ToUpperInvariant()} pictures can't be shown here.\nThe live view and the preview of PNG, JPEG, TIFF and EXR renders work."
+            : s is { Unknown: true } ? "These pictures can't be read here.\nFor EXR, the codecs ZIP, RLE, Pxr24 and None work."
             : s != null && s.Shots.Length > 0 ? "Preparing the preview" : "No finished pictures yet";
         Keys.IsEnabled = Newest.IsEnabled = n > 0;
         Sound.Visibility = s?.Sound != null ? Visibility.Visible : Visibility.Collapsed;
@@ -440,7 +441,7 @@ public partial class MainWindow : Window
 
     void PickClick(object _, RoutedEventArgs __)
     {
-        var d = new Microsoft.Win32.OpenFileDialog { Title = "Choose any picture of the sequence", Filter = "Pictures|*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp" };
+        var d = new Microsoft.Win32.OpenFileDialog { Title = "Choose any picture of the sequence", Filter = "Pictures|*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.exr" };
         if (state != null && Directory.Exists(state.Folder)) d.InitialDirectory = state.Folder;
         if (d.ShowDialog(this) == true) watcher.Choose(Path.GetDirectoryName(d.FileName));
     }
