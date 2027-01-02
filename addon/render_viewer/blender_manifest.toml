@@ -1,6 +1,6 @@
 schema_version = "1.0.0"
 id = "render_viewer"
-version = "1.0.0"
+version = "1.1.0"
 name = "Render Viewer"
 tagline = "Watch an animation render and play the finished pictures"
 maintainer = "Dev-gu"

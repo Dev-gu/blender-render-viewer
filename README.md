@@ -16,7 +16,7 @@ Watch an animation while it renders: the picture Blender is working on, and ever
 
 Windows 10 or 11, Blender 4.2 or newer (tested with 5.3).
 
-1. Download `render_viewer-1.0.0.zip` from [Releases](https://github.com/Dev-gu/blender-render-viewer/releases/latest).
+1. Download `render_viewer-1.1.0.zip` from [Releases](https://github.com/Dev-gu/blender-render-viewer/releases/latest).
 2. Drag the zip into Blender, or use *Edit > Preferences > Get Extensions > Install from Disk*.
 
 Windows may warn about the program inside because it is not signed. Its source is in [`viewer`](viewer).
