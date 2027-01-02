@@ -88,7 +88,8 @@ public partial class MainWindow : Window
         int n = s?.Playable.Length ?? 0;
         Wait.Visibility = n == 0 ? Visibility.Visible : Visibility.Collapsed;
         var kind = Path.GetExtension(s?.Session?.suffix ?? "").ToLowerInvariant();
-        Wait.Text = s?.Session is { video: true } ? "This render goes straight into a video file.\nThe preview needs a picture sequence, such as PNG."
+        Wait.Text = s?.Session is { video: true, preview: false } ? "This render goes straight into a video file.\nRestart Blender once to get a preview of it."
+            : s?.Session is { failed: true } ? "Blender could not save previews of this video.\nThe video itself is not affected."
             : kind != "" && !Watcher.Kinds.Contains(kind) ? $"{kind.TrimStart('.').ToUpperInvariant()} pictures can't be shown here.\nThe live view and the preview of PNG, JPEG, TIFF and EXR renders work."
             : s is { Unknown: true } ? "These pictures can't be read here.\nFor EXR, the codecs ZIP, RLE, Pxr24 and None work."
             : s != null && s.Shots.Length > 0 ? "Preparing the preview" : "No finished pictures yet";
@@ -121,22 +122,23 @@ public partial class MainWindow : Window
         Dock(b);
         Auto.Visibility = watcher.ByHand ? Visibility.Visible : Visibility.Collapsed;
         Where.Text = s?.Name ?? "";
-        Where.ToolTip = s?.Folder;
+        Where.ToolTip = s?.Session is { preview: true } v ? v.output : s?.Folder;
         bool told = s?.Session != null, on = told && s.Session.rendering && b.Running;
+        int made = told && s.Session.preview ? s.Session.done : 0;
         if (s?.Newest == null)
         {
-            Count.Text = on ? $"0 / {s.Total}" : "";
+            Count.Text = on ? $"{made} / {s.Total}" : "";
             Bar.Width = 0;
-            Status.Text = on ? "Rendering the first picture" : b.Running ? "Waiting for a render" : "Blender is not open";
+            Status.Text = on ? made > 0 ? "Rendering" : "Rendering the first picture" : b.Running ? "Waiting for a render" : "Blender is not open";
             Live(b, on, 0, s);
             return;
         }
-        int done = s.Shots.Length, rest = Math.Max(0, s.Total - done);
+        int done = told && s.Session.preview ? made : s.Shots.Length, rest = Math.Max(0, s.Total - done);
         double quiet = Math.Max(0, (DateTime.UtcNow - s.Newest.Made).TotalSeconds);
         bool complete = s.TotalKnown && rest == 0, active = told ? on : !complete && b.Running && quiet < Math.Max(120, s.Pace * 6);
         Count.Text = s.TotalKnown ? $"{done} / {s.Total}   ({Math.Floor(100.0 * done / s.Total)}%)" : $"{done} pictures";
         Bar.Width = s.TotalKnown ? Track.ActualWidth * Math.Min(1, (double)done / s.Total) : 0;
-        if (complete) Status.Text = "All pictures are finished";
+        if (complete) Status.Text = told && s.Session.preview ? on ? "Finishing the video" : "The video is finished" : "All pictures are finished";
         else if (!active) Status.Text = b.Running ? $"Not rendering. The newest picture is {Span(quiet)} old" : $"Blender is not open. The newest picture is {Span(quiet)} old";
         else if (s.TotalKnown && s.Pace > 0)
         {

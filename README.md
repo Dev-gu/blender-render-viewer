@@ -16,7 +16,7 @@ Watch an animation while it renders: the picture Blender is working on, and ever
 
 Windows 10 or 11, Blender 4.2 or newer (tested with 5.3).
 
-1. Download `render_viewer-1.1.0.zip` from [Releases](https://github.com/Dev-gu/blender-render-viewer/releases/latest).
+1. Download `render_viewer-1.2.0.zip` from [Releases](https://github.com/Dev-gu/blender-render-viewer/releases/latest).
 2. Drag the zip into Blender, or use *Edit > Preferences > Get Extensions > Install from Disk*.
 
 Windows may warn about the program inside because it is not signed. Its source is in [`viewer`](viewer).
@@ -44,7 +44,8 @@ Windows may warn about the program inside because it is not signed. Its source i
 ## Good to know
 
 - Blender has no way for an add-on to put a foreign panel inside its render window. The viewer is a separate window that lies exactly beside it, or over its right side when there is no room, for example when it is maximized.
-- The preview needs a picture sequence: PNG, JPEG, TIFF, BMP or OpenEXR. For renders straight into a video file there is only the live view.
+- The preview works with PNG, JPEG, TIFF, BMP and OpenEXR pictures, and with renders straight into a video file.
+- A video file can't be read until it is finished, so the add-on also saves its frames as small pictures in its own folder. That takes a twentieth of the render time at most: when frames are very quick, the preview leaves some out. The video has them all, and your output settings stay as they are. The small pictures go when you render the next video.
 - OpenEXR, one layer or many, works with the codecs ZIP (Blender's own choice), RLE, Pxr24 and None. EXR files hold plain light, so the preview shows them without the look of your scene, such as AgX.
 - Attaching and the live view need *Preferences > Interface > Temporary Editors > Render In: New Window*, which is Blender's default.
 - Small preview copies are kept in the add-on's own user folder and removed after 30 days without use. Nothing is sent anywhere.

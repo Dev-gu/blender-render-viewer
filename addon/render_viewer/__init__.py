@@ -7,6 +7,7 @@ This add-on only writes down what is being rendered, in a small file which that 
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -20,6 +21,7 @@ PROGRAM = os.path.join(HERE, "bin", "RenderViewer.exe")
 LOCK = threading.RLock()  # the render tells about written pictures from its own thread
 NOW = {}  # what the file says
 DONE = {"at": 0.}
+VIDEO = {}  # how the previews of a render into a video file are going
 
 
 def folder():
@@ -94,9 +96,23 @@ def sound(scene):
     return os.path.normpath(bpy.path.abspath(s.sound.filepath)), at
 
 
+def previews():
+    """A video file cannot be read before it is finished, so its frames are also left here, as pictures of their own."""
+    return os.path.join(folder(), "video_%d" % os.getpid())
+
+
+def assembles(scene):
+    """The scene only puts finished pictures together."""
+    ed = scene.sequence_editor
+    return bool(ed) and any(s.type == "IMAGE" for s in (getattr(ed, "strips_all", None) or getattr(ed, "sequences_all", ())))
+
+
 def describe(scene, rendering):
     r = scene.render
     d, before, after = names(scene)
+    output = os.path.normpath(bpy.path.abspath(r.frame_path(frame=scene.frame_start)))
+    if r.is_movie_format:
+        d, before, after = previews(), "frame_", ".png"
     wav, at = sound(scene)
     blend = os.path.splitext(os.path.basename(bpy.data.filepath))[0] or "Untitled"
     with LOCK:
@@ -105,7 +121,8 @@ def describe(scene, rendering):
                    attach=bool(prefs().attach), title="%s \u203a %s" % (blend, scene.name), window=bpy.app.translations.pgettext_iface("Image Editor"),
                    folder=d, prefix=before, suffix=after, width=r.resolution_x * r.resolution_percentage // 100, height=r.resolution_y * r.resolution_percentage // 100,
                    start=scene.frame_start, end=scene.frame_end, step=scene.frame_step,
-                   fps=r.fps / r.fps_base, since=0., sound=wav, sound_start=at, fresh=bool(r.use_overwrite), colors=colours())
+                   fps=r.fps / r.fps_base, since=time.time() if r.is_movie_format else 0., sound=wav, sound_start=at, fresh=bool(r.use_overwrite or r.is_movie_format), colors=colours(),
+                   preview=bool(r.is_movie_format), output=output, done=0, pace=0., failed=False)
 
 
 def prefs():
@@ -137,15 +154,63 @@ def animation_began():
         NOW["animation"] = True
         if NOW["fresh"]:
             NOW["since"] = NOW["run"] - 1
+        if NOW["preview"]:
+            VIDEO.clear()
+            VIDEO.update(last=NOW["run"], gaps=[], free=0., told=0., waiting=[])
+            try:
+                empty(NOW["folder"])
+                os.makedirs(NOW["folder"], exist_ok=True)
+            except OSError as e:
+                print("Render Viewer:", e)
     save()
     return True
+
+
+def empty(d):
+    """Takes away the previews of an earlier render. Only files this add-on and its viewer made."""
+    if os.path.isdir(d):
+        for n in os.listdir(d):
+            if re.fullmatch(r"frame_\d+\.(png|jpg|jpg\.part)", n):
+                os.remove(os.path.join(d, n))
+
+
+def keep_frame(scene):
+    """Leaves the frame that just went into the video as a picture for the viewer, which makes a small one of it.
+    Saving may take a twentieth of the render's time at most: when frames are quick, some are left out."""
+    now, frame = time.time(), scene.frame_current
+    with LOCK:
+        if not NOW or not NOW["preview"] or not NOW["rendering"]:
+            return
+        VIDEO["gaps"] = (VIDEO["gaps"] + [now - VIDEO["last"]])[-31:]
+        VIDEO["last"] = now
+        NOW["done"] += 1
+        NOW["pace"] = sorted(VIDEO["gaps"])[len(VIDEO["gaps"]) // 2]
+        path = os.path.join(NOW["folder"], "frame_%06d.png" % frame)
+        last = frame + scene.frame_step > scene.frame_end
+    if (now >= VIDEO["free"] or last) and not NOW["failed"]:
+        # Nobody makes them small while the viewer is closed: then not too many are kept.
+        if len(VIDEO["waiting"]) >= 300:
+            VIDEO["waiting"] = [p for p in VIDEO["waiting"] if os.path.exists(p)]
+        if len(VIDEO["waiting"]) < 300 and shutil.disk_usage(NOW["folder"]).free > 3 << 30:
+            began = time.perf_counter()
+            try:
+                # Blender writes a PNG here when the scene's own format is a video. No setting of the scene is touched.
+                bpy.data.images["Render Result"].save_render(path, scene=scene)
+                VIDEO["waiting"].append(path)
+            except (KeyError, RuntimeError, OSError) as e:
+                print("Render Viewer:", e)
+                NOW["failed"] = True
+            VIDEO["free"] = time.time() + 19 * (time.perf_counter() - began)
+    if last or NOW["failed"] or time.time() - VIDEO["told"] > 1:
+        VIDEO["told"] = time.time()
+        save()
 
 
 @persistent
 def on_init(scene, *_):
     try:
         # A video put together right after its pictures were rendered does not replace those pictures.
-        if scene.render.is_movie_format and NOW and not NOW["video"] and time.time() - DONE["at"] < 60:
+        if scene.render.is_movie_format and NOW and not NOW["video"] and time.time() - DONE["at"] < 60 and assembles(scene):
             return
         describe(scene, True)
         save()
@@ -175,8 +240,13 @@ def on_init(scene, *_):
 
 
 @persistent
-def on_write(*_):
+def on_write(scene, *_):
     animation_began()  # single pictures are not written by the render itself
+    try:
+        if scene.render.is_movie_format:
+            keep_frame(scene)
+    except Exception as e:  # never stand in the way of a render
+        print("Render Viewer:", e)
 
 
 @persistent
@@ -202,7 +272,9 @@ class RENDER_OT_viewer(bpy.types.Operator):
 
     def execute(self, context):
         try:
-            if not NOW or not NOW["rendering"]:
+            s = context.scene
+            same = NOW and NOW["preview"] and NOW["animation"] and s.render.is_movie_format and NOW["output"] == os.path.normpath(bpy.path.abspath(s.render.frame_path(frame=s.frame_start)))
+            if not NOW or not NOW["rendering"] and not same:
                 describe(context.scene, bpy.app.is_job_running("RENDER"))
             else:
                 NOW["colors"] = colours()
@@ -257,6 +329,10 @@ def tidy():
     for n in os.listdir(folder()):
         if re.fullmatch(r"session_\d+\.json(\.part)?", n) and time.time() - os.path.getmtime(os.path.join(folder(), n)) > 7 * 86400:
             os.remove(os.path.join(folder(), n))
+        d = os.path.join(folder(), n)
+        if re.fullmatch(r"video_\d+", n) and d != previews() and time.time() - os.path.getmtime(d) > 3 * 86400:
+            empty(d)
+            os.rmdir(d)
 
 
 def register():

@@ -41,6 +41,11 @@ class Session
     public double since { get; set; }
     public string sound { get; set; }
     public double sound_start { get; set; }
+    public bool preview { get; set; }   // the frames of a video, left as pictures for this viewer alone
+    public bool failed { get; set; }
+    public string output { get; set; }
+    public int done { get; set; }
+    public double pace { get; set; }
     public Dictionary<string, string> colors { get; set; }
 }
 
@@ -120,6 +125,16 @@ sealed class Watcher : IDisposable
         {
             if (shots[i].Preview != null || broken.TryGetValue(shots[i].File, out var bad) && bad == shots[i].Made) continue;
             if (DateTime.UtcNow > until) { Tell(); return true; }
+            if (Mine() is { preview: true })
+            {
+                // The large one goes: a whole video of them would fill the disk.
+                var jpg = Path.ChangeExtension(shots[i].File, ".jpg");
+                any = true;
+                if (!Shrink(shots[i], jpg, 1280)) { broken[shots[i].File] = shots[i].Made; continue; }
+                File.Delete(shots[i].File);
+                shots[i] = shots[i] with { File = jpg, Preview = jpg };
+                continue;
+            }
             var to = Path.Combine(cache, Path.GetFileName(shots[i].File) + ".jpg");
             if (!Shrink(shots[i], to)) { broken[shots[i].File] = shots[i].Made; any = true; continue; }
             small[Path.GetFileName(to)] = shots[i].Made;
@@ -136,7 +151,7 @@ sealed class Watcher : IDisposable
         waiting = false;
         var s = Mine();
         var form = s == null ? new Regex(@"^(?:.*\D)?(\d{1,7})\.(?:png|jpe?g|tiff?|bmp|exr)$", RegexOptions.IgnoreCase)
-            : new Regex("^" + Regex.Escape(s.prefix ?? "") + @"(\d{1,7})" + Regex.Escape(s.suffix ?? "") + "$", RegexOptions.IgnoreCase);
+            : s.preview ? new Regex(@"^frame_(\d{1,7})\.(?:png|jpg)$") : new Regex("^" + Regex.Escape(s.prefix ?? "") + @"(\d{1,7})" + Regex.Escape(s.suffix ?? "") + "$", RegexOptions.IgnoreCase);
         var since = s is { since: > 0 } ? new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(s.since) : default;
         if (Directory.Exists(folder))
             foreach (var f in new DirectoryInfo(folder).EnumerateFiles())
@@ -151,9 +166,11 @@ sealed class Watcher : IDisposable
                     if (!Whole(f)) { waiting = true; continue; }   // still being written: next time
                     whole[f.Name] = sign;
                 }
+                if (s is { preview: true } && f.Extension == ".jpg") { found.Add(new(n, f.FullName, f.LastWriteTimeUtc, f.FullName)); continue; }
                 bool have = small.TryGetValue(f.Name + ".jpg", out var d) && d == f.LastWriteTimeUtc;
                 found.Add(new(n, f.FullName, f.LastWriteTimeUtc, have ? Path.Combine(cache, f.Name + ".jpg") : null));
             }
+        if (s is { preview: true }) found = found.GroupBy(q => q.Number).Select(g => g.OrderBy(q => q.Preview == null).First()).ToList();
         found.Sort((a, b) => a.Number.CompareTo(b.Number));
         shots = found;
         if (DateTime.UtcNow - aboutAt > TimeSpan.FromSeconds(60))
@@ -176,9 +193,21 @@ sealed class Watcher : IDisposable
         var gaps = times.Zip(times.Skip(1), (a, b) => (b - a).TotalSeconds).OrderBy(x => x).ToArray();
         int last = all.Length > 0 ? all[all.Length - 1].Number : 0;
         bool known = about.known && (Mine() != null || about.total >= last);
-        Changed?.Invoke(new(folder, name, all, all.Where(s => s.Preview != null).ToArray(), known ? about.total : last, known,
-            about.fps, about.sound, about.soundStart, gaps.Length > 0 ? gaps[gaps.Length / 2] : 0,
+        var mine = Mine();
+        var ready = all.Where(s => s.Preview != null).ToArray();
+        if (mine is { preview: true }) ready = Held(ready, Math.Max(1, mine.step));
+        Changed?.Invoke(new(folder, name, all, ready, known ? about.total : last, known,
+            about.fps, about.sound, about.soundStart, mine is { preview: true } ? mine.pace : gaps.Length > 0 ? gaps[gaps.Length / 2] : 0,
             all.Aggregate((Shot)null, (a, b) => a == null || b.Made > a.Made ? b : a), size, Mine(), all.Length > 0 && all.All(s => s.Preview == null && broken.TryGetValue(s.File, out var t) && t == s.Made)));
+    }
+
+    /// <summary>Of quick renders only some frames are there. Each stays until the next, so that the speed is right.</summary>
+    static Shot[] Held(Shot[] all, int step)
+    {
+        var row = new List<Shot>();
+        for (int i = 0; i < all.Length; i++)
+            for (int n = all[i].Number; n == all[i].Number || i + 1 < all.Length && n < all[i + 1].Number; n += step) row.Add(all[i] with { Number = n });
+        return row.ToArray();
     }
 
     void Use(string f)
@@ -359,9 +388,9 @@ sealed class Watcher : IDisposable
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or FileFormatException or ArgumentException or OverflowException or System.Runtime.InteropServices.COMException) { return null; }
     }
 
-    bool Shrink(Shot s, string to)
+    bool Shrink(Shot s, string to, int most = 960)
     {
-        var i = Load(s.File, size.W > 0 ? Math.Min(960, size.W) : 960);
+        var i = Load(s.File, size.W > 0 ? Math.Min(most, size.W) : most);
         if (i == null) return false;
         var e = new JpegBitmapEncoder { QualityLevel = 88 };
         e.Frames.Add(BitmapFrame.Create(i));
